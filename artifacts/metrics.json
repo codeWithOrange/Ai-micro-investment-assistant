@@ -1,0 +1,14 @@
+{
+  "rows": 6000,
+  "amount_mae": 1096.2,
+  "amount_r2": 0.8101,
+  "risk_bucket_accuracy": 0.8108,
+  "lstm_return_mae": 0.0098,
+  "lstm_direction_accuracy": 0.5287,
+  "bert_intent_training_accuracy": 1.0,
+  "external_stock_rows": 4950,
+  "engineered_stock_rows": 4430,
+  "external_stock_symbols": 10,
+  "engineered_feature_columns": 26,
+  "stock_data_last_refresh": "2026-05-02 22:10:28"
+}

@@ -1,0 +1,9 @@
+{
+  "refreshed_at": "2026-05-02 22:10:28",
+  "source": "Yahoo Finance chart API",
+  "range": "2y",
+  "interval": "1d",
+  "raw_rows": 4950,
+  "engineered_rows": 4430,
+  "symbols": 10
+}
