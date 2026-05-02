@@ -66,6 +66,27 @@ def main() -> None:
     invalid_intent, invalid_response = answer_chat(
         "Who won the cricket match?", profile, recommendation, bert_chat=bert_chat, market_forecast=market_forecast
     )
+    sip_intent, sip_response = answer_chat(
+        "What is SIP and should a beginner start it?",
+        profile,
+        recommendation,
+        bert_chat=bert_chat,
+        market_forecast=market_forecast,
+    )
+    debt_intent, debt_response = answer_chat(
+        "Should I pay debt or invest more?",
+        profile,
+        recommendation,
+        bert_chat=bert_chat,
+        market_forecast=market_forecast,
+    )
+    tax_intent, tax_response = answer_chat(
+        "Tell me about tax on investment",
+        profile,
+        recommendation,
+        bert_chat=bert_chat,
+        market_forecast=market_forecast,
+    )
     assert recommendation["monthly_amount"] > 0
     assert recommendation["risk_bucket"] in {"Conservative", "Balanced", "Growth"}
     assert intent == "allocation"
@@ -78,6 +99,12 @@ def main() -> None:
     assert "Comparison" in compare_response
     assert risk_intent == "stock_risk"
     assert "volatility" in risk_response
+    assert sip_intent == "sip"
+    assert "fixed amount" in sip_response
+    assert debt_intent == "debt"
+    assert "debt payment" in debt_response
+    assert tax_intent == "tax"
+    assert "Tax" in tax_response
     assert invalid_intent == "invalid"
     assert "valid question" in invalid_response
     print("Smoke test passed")

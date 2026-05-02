@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from typing import Dict, Tuple
+from typing import Callable, Dict, Tuple
 
 import joblib
 import pandas as pd
@@ -17,8 +17,65 @@ INVALID_QUESTION_RESPONSE = (
 )
 
 DOMAIN_KEYWORDS = {
-    "allocation",
     "asset",
+    "aum",
+    "balance",
+    "bank",
+    "beginner",
+    "benchmark",
+    "broker",
+    "budget",
+    "buy",
+    "cagr",
+    "capital",
+    "charges",
+    "compound",
+    "compounding",
+    "corpus",
+    "correction",
+    "crash",
+    "credit",
+    "direct",
+    "diversification",
+    "diversify",
+    "dividend",
+    "elss",
+    "emi",
+    "etf",
+    "expense",
+    "expense ratio",
+    "fd",
+    "financial",
+    "goal",
+    "gold",
+    "index",
+    "inflation",
+    "insurance",
+    "intraday",
+    "largecap",
+    "liquid",
+    "liquidity",
+    "loan",
+    "lumpsum",
+    "midcap",
+    "mutual",
+    "nav",
+    "nps",
+    "ppf",
+    "rebalance",
+    "rebalancing",
+    "regular",
+    "retirement",
+    "rupee",
+    "sell",
+    "smallcap",
+    "stepup",
+    "tax",
+    "term",
+    "trading",
+    "ulip",
+    "xirr",
+    "allocation",
     "best",
     "bond",
     "cash",
@@ -53,6 +110,11 @@ DOMAIN_KEYWORDS = {
     "stocks",
     "trend",
     "wealth",
+    "bachat",
+    "nivesh",
+    "paisa",
+    "paise",
+    "sip",
 }
 
 STOCK_SYMBOLS = {symbol for symbol, _ in STOCKS}
@@ -111,6 +173,225 @@ def is_valid_domain_question(message: str) -> bool:
 def _extract_stock_symbols(message: str) -> list[str]:
     words = {word.upper() for word in re.findall(r"[a-z0-9]+", message.lower())}
     return sorted(words & STOCK_SYMBOLS)
+
+
+def _contains_any(text: str, terms: list[str]) -> bool:
+    return any(term in text for term in terms)
+
+
+def _debt_to_income_pct(profile: Dict[str, object]) -> float:
+    income = max(float(profile["monthly_income"]), 1)
+    return float(profile["debt_payment"]) / income * 100
+
+
+def _savings_rate_pct(profile: Dict[str, object], recommendation: Dict[str, object]) -> float:
+    income = max(float(profile["monthly_income"]), 1)
+    return float(recommendation["available_cash"]) / income * 100
+
+
+def _answer_goal_math(
+    message: str,
+    profile: Dict[str, object],
+    recommendation: Dict[str, object],
+) -> Tuple[str, str] | None:
+    text = message.lower()
+    if not _contains_any(text, ["how much", "kitna", "target", "goal", "corpus", "crore", "lakh"]):
+        return None
+    if not _contains_any(text, ["monthly", "sip", "invest", "nivesh", "save", "bachat"]):
+        return None
+
+    amount = float(recommendation["monthly_amount"])
+    years = int(profile["investment_horizon_years"])
+    projection = float(recommendation["projected_value"])
+    goal = float(profile["savings_goal"])
+    gap = goal - projection
+    if gap <= 0:
+        return (
+            "goal_math",
+            f"Your current suggested SIP of {format_money(amount, 2)} monthly is on track for the goal of "
+            f"{format_money(goal)} over {years} years, based on the model projection of {format_money(projection)}. "
+            f"{DISCLAIMER}",
+        )
+    rough_extra = gap / max(years * 12, 1)
+    return (
+        "goal_math",
+        f"The current plan projects about {format_money(projection)} against your goal of {format_money(goal)}, "
+        f"leaving a gap near {format_money(gap)}. A simple no-growth gap estimate is about "
+        f"{format_money(rough_extra, 2)} extra per month; with market returns, the real required step-up may be lower. "
+        f"{DISCLAIMER}",
+    )
+
+
+def _answer_profile_health(
+    profile: Dict[str, object],
+    recommendation: Dict[str, object],
+) -> Tuple[str, str]:
+    cash = float(recommendation["available_cash"])
+    emergency_months = float(profile["emergency_fund_months"])
+    debt_pct = _debt_to_income_pct(profile)
+    savings_pct = _savings_rate_pct(profile, recommendation)
+    actions = []
+    if emergency_months < 3:
+        actions.append("build emergency fund to at least 3-6 months before increasing risky assets")
+    if debt_pct > 20:
+        actions.append("reduce high-interest debt because debt payments are above 20% of income")
+    if cash <= 0:
+        actions.append("pause fresh investing until monthly cash flow turns positive")
+    if not actions:
+        actions.append("continue investing consistently and review allocation every 6-12 months")
+    return (
+        "financial_health",
+        f"Profile health: free cash is {format_money(cash, 2)}, savings capacity is about {savings_pct:.1f}% of income, "
+        f"debt payment is {debt_pct:.1f}% of income, and emergency fund is {emergency_months:g} months. "
+        f"Priority: {actions[0]}. {DISCLAIMER}",
+    )
+
+
+def _domain_topic_answer(
+    message: str,
+    profile: Dict[str, object],
+    recommendation: Dict[str, object],
+) -> Tuple[str, str] | None:
+    text = message.lower()
+    allocation = recommendation["allocation"]
+    monthly = format_money(recommendation["monthly_amount"], 2)
+
+    goal_answer = _answer_goal_math(message, profile, recommendation)
+    if goal_answer:
+        return goal_answer
+
+    topic_rules: list[tuple[str, list[str], Callable[[], str]]] = [
+        (
+            "sip",
+            ["sip", "systematic investment", "monthly invest", "monthly nivesh"],
+            lambda: (
+                f"A SIP means investing a fixed amount regularly. For your profile, the model suggests {monthly} monthly. "
+                "SIP works well for beginners because it automates discipline and averages entry price over market ups and downs. "
+                f"{DISCLAIMER}"
+            ),
+        ),
+        (
+            "mutual_fund",
+            ["mutual fund", "index fund", "etf", "nav", "expense ratio", "direct fund", "regular fund"],
+            lambda: (
+                "For micro-investing, low-cost diversified index funds or ETFs are usually simpler than picking many individual stocks. "
+                "Prefer direct plans when available, compare expense ratio and tracking error, and avoid judging a fund only by last-year return. "
+                f"Your current equity index allocation is {allocation.get('Equity index fund', 0)}%. {DISCLAIMER}"
+            ),
+        ),
+        (
+            "emergency_fund",
+            ["emergency fund", "emergency", "liquid fund", "savings account", "cash buffer"],
+            lambda: (
+                f"You currently entered {float(profile['emergency_fund_months']):g} months of emergency fund. "
+                "A practical target is 3-6 months of essential expenses in savings/liquid instruments before taking aggressive equity risk. "
+                f"The model keeps {allocation.get('Cash buffer', 0)}% as cash buffer. {DISCLAIMER}"
+            ),
+        ),
+        (
+            "debt",
+            ["debt", "loan", "emi", "credit card", "pay off", "repay"],
+            lambda: (
+                f"Your debt payment is {_debt_to_income_pct(profile):.1f}% of monthly income. "
+                "If the debt is high-interest, repayment usually beats investing because the saved interest is a certain return. "
+                "Keep only a small SIP until expensive debt and emergency fund are under control. "
+                f"{DISCLAIMER}"
+            ),
+        ),
+        (
+            "diversification",
+            ["diversify", "diversification", "concentrated", "portfolio", "sector"],
+            lambda: (
+                "Diversification means avoiding dependence on one stock, sector, or asset class. "
+                f"Your suggested split is {', '.join(f'{name} {percent}%' for name, percent in allocation.items())}. "
+                "This reduces single-company risk while still allowing long-term growth. "
+                f"{DISCLAIMER}"
+            ),
+        ),
+        (
+            "tax",
+            ["tax", "elss", "80c", "capital gain", "ltcg", "stcg"],
+            lambda: (
+                "Tax can change the final return: equity funds/stocks may have capital-gains tax, ELSS can help under 80C, "
+                "and frequent selling can create avoidable tax events. This app does not calculate tax liability, so treat tax answers as planning notes. "
+                f"{DISCLAIMER}"
+            ),
+        ),
+        (
+            "inflation",
+            ["inflation", "real return", "purchasing power", "mehngai"],
+            lambda: (
+                "Inflation reduces purchasing power, so the important number is real return: investment return minus inflation. "
+                "Cash is stable for emergencies, but long-term goals usually need some equity exposure to outrun inflation. "
+                f"{DISCLAIMER}"
+            ),
+        ),
+        (
+            "compounding",
+            ["compound", "compounding", "power of compounding", "cagr", "xirr"],
+            lambda: (
+                "Compounding means returns start earning returns. Time matters more than trying to perfectly time the market, "
+                f"so a steady {monthly} habit over {int(profile['investment_horizon_years'])} years can become meaningful. "
+                f"{DISCLAIMER}"
+            ),
+        ),
+        (
+            "rebalance",
+            ["rebalance", "rebalancing", "review portfolio", "asset drift"],
+            lambda: (
+                "Rebalancing means bringing the portfolio back to its target split after markets move. "
+                "For a small portfolio, reviewing every 6-12 months is enough; rebalance with new SIPs first to avoid unnecessary selling. "
+                f"{DISCLAIMER}"
+            ),
+        ),
+        (
+            "lumpsum",
+            ["lumpsum", "lump sum", "one time", "sip vs lumpsum"],
+            lambda: (
+                "SIP spreads entry risk and is easier for monthly income. Lumpsum can work for long horizons, but if the amount feels large, "
+                "staggering it over 3-6 months can reduce regret from short-term volatility. "
+                f"{DISCLAIMER}"
+            ),
+        ),
+        (
+            "beginner",
+            ["beginner", "start", "new investor", "kaise start", "first investment"],
+            lambda: (
+                f"Beginner path: keep emergency money separate, start a simple SIP around {monthly}, use diversified low-cost funds first, "
+                "avoid leveraged/intraday trades, and increase SIP when income rises. "
+                f"{DISCLAIMER}"
+            ),
+        ),
+        (
+            "avoid",
+            ["avoid", "mistake", "scam", "bad investment", "intraday", "f&o", "options", "trading"],
+            lambda: (
+                "Common mistakes: investing emergency money, chasing recent winners, using tips without understanding risk, overtrading, "
+                "ignoring costs/taxes, and concentrating everything in one stock. For this app's micro-investment goal, consistency beats excitement. "
+                f"{DISCLAIMER}"
+            ),
+        ),
+        (
+            "health",
+            ["financial health", "am i ready", "ready to invest", "can i invest", "should i invest"],
+            lambda: _answer_profile_health(profile, recommendation)[1],
+        ),
+    ]
+
+    for intent, terms, response_factory in topic_rules:
+        if _contains_any(text, terms):
+            return intent, response_factory()
+
+    if _contains_any(text, ["what should i do", "advice", "suggest", "guide", "plan", "roadmap"]):
+        return (
+            "domain_plan",
+            f"Given your profile, start with {monthly} monthly, keep the risk bucket at {recommendation['risk_bucket']}, "
+            f"follow the allocation split, and review after major changes in income, debt, emergency fund, or goal timeline. "
+            "For stock-specific questions, ask about a symbol, comparison, momentum, risk, or top ranked stocks. "
+            f"{DISCLAIMER}",
+        )
+
+    return None
 
 
 def _stock_line(profile: StockProfile) -> str:
@@ -213,11 +494,22 @@ def answer_chat(
 
     intent = predict_intent(message, bert_chat) if bert_chat else ""
 
-    stock_related = "stock" in text or bool(_extract_stock_symbols(message))
+    symbols = _extract_stock_symbols(message)
+    stock_related = "stock" in text or bool(symbols)
+
+    if not symbols:
+        topic_answer = _domain_topic_answer(message, profile, recommendation)
+        if topic_answer:
+            return topic_answer
+
     if stock_related and not any(word in text for word in ["market forecast", "nifty", "lstm"]):
         stock_answer = _answer_stock_question(message, stock_data)
         if stock_answer:
             return stock_answer
+
+    topic_answer = _domain_topic_answer(message, profile, recommendation)
+    if topic_answer:
+        return topic_answer
 
     if intent == "allocation" or any(
         word in text for word in ["allocation", "portfolio", "split", "asset"]

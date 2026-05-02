@@ -10,14 +10,57 @@ from transformers import BertConfig, BertForSequenceClassification
 from .config import BERT_CHAT_MODEL_PATH
 
 
-INTENT_LABELS = ["summary", "allocation", "risk", "projection", "cashflow", "explanation", "market"]
+INTENT_LABELS = [
+    "summary",
+    "allocation",
+    "risk",
+    "projection",
+    "cashflow",
+    "explanation",
+    "market",
+    "domain",
+]
 TRAINING_EXAMPLES = {
-    "summary": ["how much should i invest", "suggest monthly amount", "what is my recommendation"],
-    "allocation": ["show allocation", "where should i invest", "portfolio split", "asset mix"],
-    "risk": ["what is my risk", "am i conservative", "is this safe", "risk bucket"],
-    "projection": ["future value", "how much will my investment grow", "goal projection", "worth in ten years"],
-    "cashflow": ["free cash", "debt impact", "emergency fund", "expenses and debt"],
-    "explanation": ["why this amount", "explain recommendation", "reason for suggestion"],
+    "summary": [
+        "how much should i invest",
+        "suggest monthly amount",
+        "what is my recommendation",
+        "kitna invest karu",
+    ],
+    "allocation": [
+        "show allocation",
+        "where should i invest",
+        "portfolio split",
+        "asset mix",
+        "how much in equity and debt",
+    ],
+    "risk": [
+        "what is my risk",
+        "am i conservative",
+        "is this safe",
+        "risk bucket",
+        "can i take high risk",
+    ],
+    "projection": [
+        "future value",
+        "how much will my investment grow",
+        "goal projection",
+        "worth in ten years",
+        "will i reach my corpus",
+    ],
+    "cashflow": [
+        "free cash",
+        "debt impact",
+        "emergency fund",
+        "expenses and debt",
+        "am i ready to invest",
+    ],
+    "explanation": [
+        "why this amount",
+        "explain recommendation",
+        "reason for suggestion",
+        "how does the model decide",
+    ],
     "market": [
         "stock trend",
         "stock market forecast",
@@ -26,6 +69,20 @@ TRAINING_EXAMPLES = {
         "next day return",
         "lstm prediction",
         "nifty outlook",
+    ],
+    "domain": [
+        "what is sip",
+        "sip vs lumpsum",
+        "mutual fund or etf",
+        "what is index fund",
+        "how does compounding work",
+        "what is diversification",
+        "should i pay loan first",
+        "tax on investment",
+        "inflation and real return",
+        "when should i rebalance portfolio",
+        "beginner investment plan",
+        "mistakes to avoid while investing",
     ],
 }
 

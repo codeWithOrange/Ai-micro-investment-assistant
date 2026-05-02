@@ -210,10 +210,10 @@ with right:
     st.subheader("Local Chatbot")
     if "messages" not in st.session_state:
         st.session_state.messages = [
-            {"role": "assistant", "content": "Ask about amount, risk, allocation, cash flow, projection, market trend, or best stock from the latest stock dataset."}
+            {"role": "assistant", "content": "Ask about amount, risk, allocation, cash flow, projection, SIP, mutual funds, debt, tax, compounding, market trend, or stocks from the latest dataset."}
         ]
 
-    st.caption("Try: `Which is the best stock right now?`, `Compare RELIANCE and TCS`, `Is INFY risky?`, `Top 5 stocks`, `Momentum stocks`, `Analyze HDFCBANK`.")
+    st.caption("Try: `What is SIP?`, `Should I pay debt or invest?`, `How does compounding work?`, `Compare RELIANCE and TCS`, `Top 5 stocks`, `Analyze HDFCBANK`.")
 
     for message in st.session_state.messages:
         with st.chat_message(message["role"]):
